@@ -2,19 +2,18 @@
 
 <p align="center"><img src="assets/logo.svg" width="160" alt="Bubble Sheet Checker logo"></p>
 
-Grade a multiple-choice bubble sheet from one image. The script detects circular answer bubbles, groups them into a question grid, identifies filled choices, and optionally scores them against an answer key.
+Reads a photo or scan of a multiple-choice bubble sheet, finds the marked answers and grades them against your answer key.
 
-## Features
+- Works on scans and phone photos: handles shadows, tilt, and sideways or upside-down pictures.
+- Reads pen, pencil, ticks and crosses, and ignores rubbed-out smudges.
+- Lists the questions a person should double-check.
+- Says so when it cannot read a photo, instead of guessing.
 
-- No Jupyter setup: run a single Python command.
-- Detects 10-question, 4-option sheets by default; both values are configurable.
-- Handles a photographed rectangular sheet by correcting its perspective when a page border is found.
-- Writes an annotated result image and can also write a JSON report.
-- Marks selected bubbles in green, invalid multi-selections in orange, and answer-key bubbles with a blue ring.
+Use it from the **command line** to grade a photo and save the result, or open the **notebook** to see how each step works or grade a whole folder. Both run the same code.
 
 ## Install
 
-Requires Python 3.9 or later.
+You need Python 3.9 or later.
 
 ```bash
 git clone https://github.com/Saad-Hassan25/Bubble-Sheet-Checker.git
@@ -22,79 +21,105 @@ cd Bubble-Sheet-Checker
 python -m venv .venv
 ```
 
-Activate the virtual environment, then install dependencies:
+Activate the environment:
 
 ```bash
-# Windows PowerShell
-.venv\Scripts\Activate.ps1
-
-# macOS / Linux
-source .venv/bin/activate
-
-pip install -r requirements.txt
+.venv\Scripts\Activate.ps1       # Windows PowerShell
+source .venv/bin/activate        # macOS / Linux
 ```
 
-## Quick start
-
-The repository includes a filled sample. Run:
+Install the packages:
 
 ```bash
-python bubble_sheet_checker.py \
-  --image "Bubble Sheets Examples/BST1.png" \
-  --answers "A,B,A,C,B,D,B,A,C,A" \
-  --output graded_sheet.png \
-  --json grade_report.json
+pip install -r requirements.txt       # for the command line
+pip install matplotlib jupyter        # also needed for the notebook
 ```
 
-PowerShell uses a backtick for line continuation, or place the command on one line:
+## Use the command line
 
-```powershell
-python bubble_sheet_checker.py --image "Bubble Sheets Examples/BST1.png" --answers "A,B,A,C,B,D,B,A,C,A" --output graded_sheet.png --json grade_report.json
+```bash
+python bubble_sheet_checker.py --image "Bubble Sheets Examples/BST1.png" --answers "A,B,A,C,B,D,B,A,C,A"
 ```
 
-The command prints one result per question and writes `graded_sheet.png`. The included sample has nine correct answers and one incorrect answer using the key above, for a score of `8.75/10` under the default marking scheme.
-
-## Command reference
-
-```text
-python bubble_sheet_checker.py --image IMAGE [--answers A,B,C,...]
-                               [--questions 10] [--choices 4]
-                               [--fill-threshold 0.35]
-                               [--output graded_sheet.png]
-                               [--json report.json]
-```
+This prints one line per question and the total, `8.75/10` for this sample, and saves the marked-up photo as `graded_sheet.png`. Check by eye any question marked `please check`.
 
 | Option | Meaning |
 | --- | --- |
-| `--image` | Required path to the bubble-sheet image. |
-| `--answers` | Comma-separated answer key. Leave out to detect answers without grading. |
-| `--questions` / `--choices` | Number of rows and options per row. Defaults to `10` and `4`. |
-| `--fill-threshold` | Portion of a bubble centre that must be dark to count as filled. Raise it for noisy scans; lower it for light pencil marks. |
-| `--output` | Annotated output image path. |
-| `--json` | Optional structured report path. |
+| `--image` | Photo or scan to read (required). |
+| `--answers` | Answer key, separated by commas. Leave it out to read the answers without grading. |
+| `--questions`, `--choices` | Size of the sheet. Default: 10 questions, 4 choices. |
+| `--output` | Where to save the marked-up photo. Default: `graded_sheet.png`. |
+| `--json` | Also save the results as a JSON file. |
+| `--fill-threshold` | How dark a bubble must be to count as filled, from 0 to 1. Default: 0.28. Lower it if very light pencil is missed. |
 
-Scoring with an answer key is: correct `+1`, incorrect `-0.25`, multiple choices `-0.5`, and unanswered `0`.
+## Use the notebook
 
-## Sheet guidelines
+1. Open `Code/Bubble Sheet Checker.ipynb` in VS Code, or run `jupyter notebook` and open it from there.
+2. In the first code cell, set your image and answer key:
 
-- Keep the sheet flat, well lit, and in focus.
-- Ensure every answer bubble has the same approximate size.
-- Use dark, solid fills; avoid check marks that leave most of a bubble white.
-- Keep all question rows and choice columns visible. A visible rectangular border improves perspective correction.
+   ```python
+   IMAGE_PATH = "../Bubble Sheets Examples/BST1.png"
+   ANSWER_KEY = ["A", "B", "A", "C", "B", "D", "B", "A", "C", "A"]
+   ```
 
-If light marks are reported as unanswered, try `--fill-threshold 0.25`. If printed outlines are being misread as marks, try `--fill-threshold 0.45`.
+   On Windows, write paths with forward slashes: `"C:/Users/me/sheet.jpg"`.
+3. Choose **Run All** and read the result in section 5.
 
-## Project layout
+The same cell sets the sheet size and the marking scheme. For 20 questions with choices A to E, use `QUESTIONS = 20` and `OPTIONS = "ABCDE"`.
 
-```text
-bubble_sheet_checker.py       Command-line grader
-requirements.txt              Runtime dependencies
-assets/logo.svg               Repository avatar/logo
-examples/answer_key.txt       Example answer key
-Bubble Sheets Examples/       Blank and filled sample images
+To grade many sheets, set `FOLDER` in section 6 to the folder that holds the images.
+
+## Reading the result
+
+| Answer | Points |
+| --- | --- |
+| Correct | +1 |
+| Incorrect | -0.25 |
+| More than one bubble marked | -0.5 |
+| Unanswered | 0 |
+
+The total never goes below 0.
+
+| Ring colour | Meaning |
+| --- | --- |
+| Green | Correct (or simply marked, if you gave no answer key) |
+| Red | Wrong |
+| Orange | More than one bubble marked |
+| Blue | The right answer, where it was missed |
+
+## How it works
+
+1. **Remove shadows.** It works out how bright the blank paper is in each part of the photo, then compares every spot with the paper around it. A shadow darkens both the paper and the ink, so it cancels out.
+2. **Find the bubbles.** It looks for round shapes that are all about the same size. Letters and numbers are smaller, so they are ignored.
+3. **Fit a grid.** The bubbles sit in neat rows and columns. It starts from one bubble and its neighbours, guesses the grid, and extends it across the sheet. The grid can tilt and stretch to match the photo. If it does not fit, it stops instead of guessing.
+4. **Find the right way up.** The question numbers are printed to the left of column A. If they appear on another side, the photo is turned, so the grid is turned to match.
+5. **Measure the ink.** It checks how dark the inside of each bubble is, and subtracts what an empty bubble in the same column looks like. That way the printed letter does not count as a mark.
+6. **Decide.** A dark bubble is the answer, no dark bubble means unanswered, and two dark bubbles make the question invalid. Unclear marks are flagged for a person to check.
+7. **Grade.** It compares the answers with your key, adds up the points and draws coloured rings on the sheet.
+
+## Taking a good photo
+
+- Get every bubble in the picture, and the question numbers too. The numbers show which way up the sheet is.
+- Keep the sheet in focus and reasonably flat.
+
+If a sheet cannot be read, the message says why. Usually part of it is cut off or blurred, or the number of questions or choices is set wrong.
+
+## Tests
+
+The tests cover the sample sheets, one real photo, simulated phone photos, the command line and the notebook.
+
+```bash
+pip install pytest matplotlib ipython
+python -m pytest tests
 ```
 
-## License
+## What is in this project
 
-This coursework project currently has no license file. Add an explicit license before distributing or accepting outside contributions.
-
+```text
+bubble_sheet_checker.py     The program: detector and command line
+Code/                       The notebook
+Bubble Sheets Examples/     One blank and two filled sample sheets
+tests/                      Tests
+assets/logo.svg             Logo
+requirements.txt            Packages the program needs
+```

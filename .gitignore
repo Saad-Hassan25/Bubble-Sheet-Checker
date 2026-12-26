@@ -4,3 +4,5 @@ __pycache__/
 graded_sheet.png
 *.json
 
+.ipynb_checkpoints/
+.pytest_cache/
